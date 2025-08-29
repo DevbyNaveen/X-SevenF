@@ -1,5 +1,5 @@
 // API Configuration for backend connection
-const API_BASE_URL = 'https://f73a41b3fd90.ngrok-free.app';
+const API_BASE_URL = 'http://localhost:8000';
 
 class ApiService {
   private baseURL: string;
@@ -14,10 +14,13 @@ class ApiService {
   ): Promise<T> {
     const url = `${this.baseURL}${endpoint}`;
     
+    // Get auth token from localStorage (set by Supabase)
+    const token = localStorage.getItem('sb-nhmppcrjfkrmmeohxvrx-auth-token');
+    
     const config: RequestInit = {
       headers: {
         'Content-Type': 'application/json',
-        'ngrok-skip-browser-warning': 'true', // Skip ngrok browser warning
+        ...(token && { 'Authorization': `Bearer ${JSON.parse(token).access_token}` }),
         ...options.headers,
       },
       ...options,
