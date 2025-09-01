@@ -19,45 +19,11 @@ import {
   ShoppingCart,
   UtensilsCrossed
 } from 'lucide-react';
+import { Order, Table, MenuItem, OrderItem } from '@/services/api';
 
-type Order = {
-  id: string;
-  business_id: string;
-  customer_name: string;
-  customer_phone: string;
-  table_id?: string;
-  total_amount: number;
-  status: string;
-  created_at: string;
-  updated_at: string;
-  notes: string;
-  items: any;
-};
-
-type Table = {
-  id: string;
-  business_id: string;
-  table_number: string;
-  seats: number;
-  is_active: boolean;
-  qr_code: string;
-  created_at: string;
-  updated_at: string;
-};
-
-type MenuItem = {
-  id: string;
-  business_id: string;
-  category_id: string;
-  name: string;
-  description: string;
-  price: number;
-  image_url: string;
-  is_available: boolean;
-  sort_order: number;
-  created_at: string;
-  updated_at: string;
-};
+interface EnhancedMenuItem extends MenuItem {
+  orderCount: number;
+}
 
 interface AnalyticsPanelProps {
   orders: Order[];
@@ -96,12 +62,12 @@ const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ orders, tables, menuIte
   const tableTurnoverRate = tables.length > 0 ? Math.round((occupiedTables / tables.length) * 100) : 0;
   
   // Menu Performance
-  const bestSellers = menuItems
+  const bestSellers: EnhancedMenuItem[] = menuItems
     .map(item => ({
       ...item,
       orderCount: orders.filter(order => {
         if (Array.isArray(order.items)) {
-          return order.items.some((i: any) => i.menu_item_id === item.id);
+          return order.items.some((i: OrderItem) => i.menu_item_id === item.id);
         }
         return false;
       }).length
@@ -109,12 +75,12 @@ const AnalyticsPanel: React.FC<AnalyticsPanelProps> = ({ orders, tables, menuIte
     .sort((a, b) => b.orderCount - a.orderCount)
     .slice(0, 3);
   
-  const worstSellers = menuItems
+  const worstSellers: EnhancedMenuItem[] = menuItems
     .map(item => ({
       ...item,
       orderCount: orders.filter(order => {
         if (Array.isArray(order.items)) {
-          return order.items.some((i: any) => i.menu_item_id === item.id);
+          return order.items.some((i: OrderItem) => i.menu_item_id === item.id);
         }
         return false;
       }).length

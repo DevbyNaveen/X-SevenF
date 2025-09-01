@@ -18,11 +18,9 @@ import { Order } from '../../services/api';
 interface KitchenWorkflowsSectionProps {
   orders: Order[];
   setOrders: React.Dispatch<React.SetStateAction<Order[]>>;
-  automationSettings: Record<string, any>;
-  setAutomationSettings: React.Dispatch<React.SetStateAction<Record<string, any>>>;
 }
 
-export const KitchenWorkflowsSection = ({ orders, setOrders, automationSettings, setAutomationSettings }: KitchenWorkflowsSectionProps) => {
+export const KitchenWorkflowsSection = ({ orders, setOrders }: KitchenWorkflowsSectionProps) => {
   const { toast } = useToast();
   const [completingOrder, setCompletingOrder] = useState<string | null>(null);
   
@@ -90,33 +88,11 @@ export const KitchenWorkflowsSection = ({ orders, setOrders, automationSettings,
     }
   };
   
-  // Handle updating automation settings
-  const handleUpdateAutomation = async (settingKey: string, value: boolean) => {
-    try {
-      // In a real app, this would update the settings in the database
-      setAutomationSettings(prev => ({
-        ...prev,
-        [settingKey]: value
-      }));
-      
-      toast({
-        title: 'Success',
-        description: 'Automation settings updated',
-      });
-    } catch (error) {
-      toast({
-        title: 'Error',
-        description: 'Failed to update settings. Please try again.',
-        variant: 'destructive',
-      });
-    }
-  };
-  
   return (
     <div className="space-y-8">
       <div>
         <h2 className="text-2xl font-bold text-slate-900 dark:text-white">Kitchen Workflows</h2>
-        <p className="text-slate-600 dark:text-slate-400 mt-1">Manage kitchen order processing and automation</p>
+        <p className="text-slate-600 dark:text-slate-400 mt-1">Manage kitchen order processing</p>
       </div>
       
       {/* Prep Time Analytics */}
@@ -251,65 +227,6 @@ export const KitchenWorkflowsSection = ({ orders, setOrders, automationSettings,
               <p className="text-slate-500 dark:text-slate-400">New orders will appear here when received</p>
             </div>
           )}
-        </CardContent>
-      </Card>
-      
-      {/* Workflow Automation */}
-      <Card className="border-0 shadow-sm">
-        <CardHeader>
-          <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white">Workflow Automation</CardTitle>
-          <CardDescription className="text-slate-500 dark:text-slate-400">
-            Configure automated kitchen workflows
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-blue-100 dark:bg-blue-900/30 rounded-lg flex items-center justify-center">
-                <Printer className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div>
-                <h3 className="font-medium text-slate-900 dark:text-white">Auto-print Tickets</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Automatically print kitchen tickets for new orders</p>
-              </div>
-            </div>
-            <Switch 
-              checked={automationSettings.auto_print_tickets || false}
-              onCheckedChange={(checked) => handleUpdateAutomation('auto_print_tickets', checked)}
-            />
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-amber-100 dark:bg-amber-900/30 rounded-lg flex items-center justify-center">
-                <AlertCircle className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-              </div>
-              <div>
-                <h3 className="font-medium text-slate-900 dark:text-white">Priority Alerts</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Highlight rush orders and special requests</p>
-              </div>
-            </div>
-            <Switch 
-              checked={automationSettings.priority_alerts || false}
-              onCheckedChange={(checked) => handleUpdateAutomation('priority_alerts', checked)}
-            />
-          </div>
-          
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
-                <Zap className="h-5 w-5 text-green-600 dark:text-green-400" />
-              </div>
-              <div>
-                <h3 className="font-medium text-slate-900 dark:text-white">Auto-complete</h3>
-                <p className="text-sm text-slate-500 dark:text-slate-400">Automatically complete orders after prep time</p>
-              </div>
-            </div>
-            <Switch 
-              checked={automationSettings.auto_complete || false}
-              onCheckedChange={(checked) => handleUpdateAutomation('auto_complete', checked)}
-            />
-          </div>
         </CardContent>
       </Card>
     </div>

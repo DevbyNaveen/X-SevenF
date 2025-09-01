@@ -17,9 +17,8 @@ import { TableOperationsSection } from './TableOperationsSection.tsx';
 import { DefaultDashboardView } from './DefaultDashboardView.tsx';
 import { useToast } from '../../hooks/use-toast';
 import { supabase } from '../../integrations/supabase/client';
+import { apiService } from '@/lib/api';
 import { useNavigate } from 'react-router-dom';
-
-// Icons
 import { 
   LayoutDashboard, 
   MessageSquare, 
@@ -39,29 +38,27 @@ import {
   BarChart,
   Activity
 } from 'lucide-react';
-
-// UI Components
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
+import { User, BusinessProfile, Order, Table, MenuItem, MenuCategory, WorkingHour } from '../../services/api';
 
 export const DashboardMain = () => {
   // State management
   const [activeSection, setActiveSection] = useState('dashboard');
-  const [user, setUser] = useState<any>(null);
-  const [businessProfile, setBusinessProfile] = useState<any>(null);
-  const [orders, setOrders] = useState<any[]>([]);
-  const [tables, setTables] = useState<any[]>([]);
-  const [menuItems, setMenuItems] = useState<any[]>([]);
-  const [categories, setCategories] = useState<any[]>([]);
-  const [workingHours, setWorkingHours] = useState<any[]>([]);
-  const [automationSettings, setAutomationSettings] = useState<any>({});
+  const [user, setUser] = useState<User | null>(null);
+  const [localBusinessProfile, setLocalBusinessProfile] = useState<BusinessProfile | null>(null);
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [tables, setTables] = useState<Table[]>([]);
+  const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
+  const [categories, setCategories] = useState<MenuCategory[]>([]);
+  const [workingHours, setWorkingHours] = useState<WorkingHour[]>([]);
   
   const { toast } = useToast();
   const navigate = useNavigate();
   
-  // Fetch all dashboard data
-  const { data: dashboardData, loading, error, refresh } = useDashboardData();
+  // Fetch all dashboard data only when user is authenticated
+  const { data: dashboardData, loading, error, refresh, businessProfile: hookBusinessProfile } = useDashboardData(user?.id);
   
   // Update state with fetched data
   useEffect(() => {
@@ -71,47 +68,35 @@ export const DashboardMain = () => {
       setMenuItems(dashboardData.menuItems);
       setCategories(dashboardData.menuCategories);
       setWorkingHours(dashboardData.workingHours);
-      setAutomationSettings(dashboardData.automationSettings);
-      // Note: businessProfile is not part of DashboardData interface
-      // We'll need to fetch it separately if needed
     }
-  }, [dashboardData]);
+    
+    // Set business profile from hook
+    if (hookBusinessProfile) {
+      setLocalBusinessProfile(hookBusinessProfile);
+    }
+  }, [dashboardData, hookBusinessProfile]);
   
-  // Fetch user session
   useEffect(() => {
-    const fetchUser = async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      setUser(user);
-      
-      if (!user) {
-        navigate('/auth');
+    const checkSession = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session) {
+        window.location.href = 'http://localhost:3001/auth'; // Redirect to landing page auth
       }
     };
-    
-    fetchUser();
-    
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user || null);
-      if (!session?.user) {
-        navigate('/auth');
-      }
-    });
-    
-    return () => subscription.unsubscribe();
-  }, [navigate]);
+    checkSession();
+  }, []);
   
   // Handle logout
   const handleLogout = async () => {
     const { error } = await supabase.auth.signOut();
     if (error) {
       toast({
-        title: 'Error',
-        description: 'Failed to sign out. Please try again.',
+        title: 'Logout Error',
+        description: error.message || 'Failed to sign out.',
         variant: 'destructive',
       });
     } else {
-      navigate('/auth');
+      window.location.href = process.env.NEXT_PUBLIC_AUTH_URL || 'http://localhost:3001/auth';
     }
   };
   
@@ -150,19 +135,19 @@ export const DashboardMain = () => {
           categories={categories} 
           setMenuItems={setMenuItems} 
           setCategories={setCategories} 
-          businessProfile={businessProfile}
+          businessProfile={localBusinessProfile}
         />;
       case 'tables': 
         return <TableManagementSection 
           tables={tables} 
           setTables={setTables} 
-          businessProfile={businessProfile}
+          businessProfile={localBusinessProfile}
         />;
       case 'hours': 
         return <WorkingHoursSection 
           workingHours={workingHours} 
           setWorkingHours={setWorkingHours} 
-          businessProfile={businessProfile}
+          businessProfile={localBusinessProfile}
         />;
       case 'customer_data': 
         return <CustomerDataSection orders={orders} />;
@@ -170,21 +155,19 @@ export const DashboardMain = () => {
         return <KitchenWorkflowsSection 
           orders={orders} 
           setOrders={setOrders} 
-          automationSettings={automationSettings} 
-          setAutomationSettings={setAutomationSettings}
         />;
       case 'add_menu_item': 
         return <AddMenuItemSection 
           categories={categories} 
           menuItems={menuItems} 
           setMenuItems={setMenuItems} 
-          businessProfile={businessProfile}
+          businessProfile={localBusinessProfile}
         />;
       case 'add_category': 
         return <AddCategorySection 
           categories={categories} 
           setCategories={setCategories} 
-          businessProfile={businessProfile}
+          businessProfile={localBusinessProfile}
         />;
       case 'upload_menu_pdf': 
         return <UploadMenuPDFSection />;
@@ -198,10 +181,24 @@ export const DashboardMain = () => {
         return <TableOperationsSection tables={tables} setTables={setTables} />;
       default: 
         return <DefaultDashboardView 
-          orders={orders} 
-          tables={tables} 
-          menuItems={menuItems} 
-          businessProfile={businessProfile}
+          data={dashboardData || {
+            revenue: 0,
+            activeOrders: 0,
+            occupiedTables: 0,
+            totalTables: 0,
+            staffOnDuty: 0,
+            outOfStockItems: 0,
+            qrCodeScans: 0,
+            orders: [],
+            tables: [],
+            menuItems: [],
+            workingHours: [],
+            menuCategories: [],
+            hourlyRevenue: [],
+            topMenuItems: []
+          }}
+          businessProfile={localBusinessProfile}
+          onRefresh={refresh}
         />;
     }
   };
@@ -247,7 +244,7 @@ export const DashboardMain = () => {
                 <UtensilsCrossed className="w-5 h-5 text-white" />
               </div>
               <div>
-                <h1 className="text-lg font-bold text-slate-900 dark:text-white">{businessProfile?.name || 'Restaurant'}</h1>
+                <h1 className="text-lg font-bold text-slate-900 dark:text-white">{localBusinessProfile?.name || 'Restaurant'}</h1>
                 <p className="text-xs text-slate-600 dark:text-slate-300">Enterprise Dashboard</p>
               </div>
             </div>
@@ -411,7 +408,7 @@ export const DashboardMain = () => {
               orders={orders} 
               tables={tables} 
               menuItems={menuItems} 
-              businessName={businessProfile?.name || 'Restaurant'} 
+              businessName={localBusinessProfile?.name || 'Restaurant'} 
             />
           </div>
         </div>

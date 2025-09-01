@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { reportService } from '@/services/api';
+import { apiService } from '@/lib/api';
 
 export function TestConnection() {
   const [isConnected, setIsConnected] = useState<boolean | null>(null);
@@ -13,16 +13,10 @@ export function TestConnection() {
     setError(null);
     
     try {
-      // Test a simple health check endpoint
-      const response = await fetch('http://localhost:8000/health');
-      
-      if (response.ok) {
-        const result = await response.json();
-        setData(result);
-        setIsConnected(true);
-      } else {
-        throw new Error(`HTTP error! status: ${response.status}`);
-      }
+      // Test health check endpoint using apiService
+      const result = await apiService.healthCheck();
+      setData(result);
+      setIsConnected(true);
     } catch (err) {
       console.error('Connection test failed:', err);
       setError(err instanceof Error ? err.message : 'Failed to connect to backend');

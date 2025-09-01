@@ -7,6 +7,7 @@ import { Label } from "@/components/ui/label";
 import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from '@/integrations/supabase/client';
+import { apiService } from '@/lib/api';
 import { Eye, EyeOff, Loader2, Building, User, ArrowLeft, CheckCircle } from 'lucide-react';
 import type { User as SupabaseUser, Session } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
@@ -84,28 +85,7 @@ const Auth = () => {
     console.log('🔐 Auth: Login attempt for:', email);
 
     try {
-      const { data, error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-
-      if (error) {
-        console.error('❌ Auth: Login error:', error);
-        
-        let errorMessage = "Login failed. Please try again.";
-        if (error.message.includes('Invalid login credentials')) {
-          errorMessage = "Invalid email or password. Please check your credentials.";
-        } else if (error.message.includes('Email not confirmed')) {
-          errorMessage = "Please check your email and confirm your account before logging in.";
-        }
-        
-        toast({
-          title: "Login Failed",
-          description: errorMessage,
-          variant: "destructive",
-        });
-        return;
-      }
+      const data = await apiService.login(email.trim(), password);
 
       console.log('✅ Auth: Login successful, redirecting...');
       
@@ -117,13 +97,22 @@ const Auth = () => {
       // Direct redirect - let dashboard handle profile check
       navigate('/dashboard', { replace: true });
       
-    } catch (error) {
-      console.error('❌ Auth: Unexpected login error:', error);
+    } catch (error: any) {
+      console.error('❌ Auth: Login error:', error);
+      
+      let errorMessage = "Login failed. Please try again.";
+      if (error.message.includes('Invalid login credentials')) {
+        errorMessage = "Invalid email or password. Please check your credentials.";
+      } else if (error.message.includes('Email not confirmed')) {
+        errorMessage = "Please check your email and confirm your account before logging in.";
+      }
+      
       toast({
-        title: "Login Error",
-        description: "An unexpected error occurred. Please try again.",
+        title: "Login Failed",
+        description: errorMessage,
         variant: "destructive",
       });
+      return;
     } finally {
       setLoading(false);
     }

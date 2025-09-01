@@ -7,12 +7,12 @@ import { Textarea } from '../../components/ui/textarea';
 import { useToast } from '../../hooks/use-toast';
 import { supabase } from '../../integrations/supabase/client';
 import { Plus } from 'lucide-react';
-import { MenuCategory } from '../../services/api';
+import { MenuCategory, BusinessProfile } from '../../services/api';
 
 interface AddCategorySectionProps {
   categories: MenuCategory[];
   setCategories: React.Dispatch<React.SetStateAction<MenuCategory[]>>;
-  businessProfile?: any;
+  businessProfile?: BusinessProfile | null;
 }
 
 export const AddCategorySection = ({ categories, setCategories, businessProfile }: AddCategorySectionProps) => {

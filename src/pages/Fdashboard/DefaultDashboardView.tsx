@@ -1,7 +1,8 @@
 import React from 'react';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '../../components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '../../components/ui/card';
 import { Button } from '../../components/ui/button';
 import { Badge } from '../../components/ui/badge';
+import { ScrollArea } from '../../components/ui/scroll-area';
 import { 
   ShoppingCart, 
   LayoutGrid, 
@@ -9,21 +10,21 @@ import {
   Activity, 
   Clock
 } from 'lucide-react';
-import { Order, Table, MenuItem } from '../../services/api';
+import { DashboardData, BusinessProfile } from '../../services/api';
 
 interface DefaultDashboardViewProps {
-  orders: Order[];
-  tables: Table[];
-  menuItems: MenuItem[];
-  businessProfile?: any;
+  data: DashboardData;
+  businessProfile?: BusinessProfile | null;
+  onRefresh?: () => void;
 }
 
-export const DefaultDashboardView = ({ orders, tables, menuItems, businessProfile }: DefaultDashboardViewProps) => {
-  // Filter orders for today
+export const DefaultDashboardView = ({ data, businessProfile, onRefresh }: DefaultDashboardViewProps) => {
+  // Calculate today's date for filtering
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   
-  const todayOrders = orders.filter(order => {
+  // Filter orders for today
+  const todayOrders = data.orders.filter(order => {
     const orderDate = new Date(order.created_at);
     orderDate.setHours(0, 0, 0, 0);
     return orderDate.getTime() === today.getTime();
@@ -31,32 +32,27 @@ export const DefaultDashboardView = ({ orders, tables, menuItems, businessProfil
   
   // Filter orders by type
   const dineInOrders = todayOrders.filter(order => order.order_type === 'dine-in');
-  const takeoutOrders = todayOrders.filter(order => order.order_type === 'take_out');
+  const takeoutOrders = todayOrders.filter(order => order.order_type === 'take-out');
   const deliveryOrders = todayOrders.filter(order => order.order_type === 'delivery');
   
+  // Filter active orders
+  const activeOrders = data.orders.filter(order => 
+    order.status !== 'completed' && order.status !== 'cancelled'
+  );
+  
   // Filter tables by status
-  const occupiedTables = tables.filter(table => table.status === 'occupied');
-  const availableTables = tables.filter(table => table.status === 'available');
+  const occupiedTables = data.tables.filter(table => table.is_active);
+  const availableTables = data.tables.filter(table => !table.is_active);
   
   // Calculate hourly revenue
   const hourlyRevenue = Array(24).fill(0);
   todayOrders.forEach(order => {
     const hour = new Date(order.created_at).getHours();
-    hourlyRevenue[hour] += order.total_amount;
+    hourlyRevenue[hour] += order.total_amount || 0;
   });
   
   // Calculate top menu items
-  const topMenuItems = menuItems
-    .map(item => {
-      const count = todayOrders
-        .flatMap(order => order.items || [])
-        .filter(orderItem => orderItem.menu_item_id === item.id)
-        .length;
-      return { ...item, count };
-    })
-    .filter(item => item.count > 0)
-    .sort((a, b) => b.count - a.count)
-    .slice(0, 5);
+  const topMenuItems = data.topMenuItems || [];
   
   return (
     <div className="space-y-8">
@@ -69,6 +65,11 @@ export const DefaultDashboardView = ({ orders, tables, menuItems, businessProfil
         <div className="flex items-center gap-2">
           <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
           <span className="text-sm text-slate-500 dark:text-slate-400">Live Updates</span>
+          {onRefresh && (
+            <Button variant="outline" size="sm" onClick={onRefresh}>
+              Refresh
+            </Button>
+          )}
         </div>
       </div>
 
@@ -109,7 +110,7 @@ export const DefaultDashboardView = ({ orders, tables, menuItems, businessProfil
             <div className="flex items-center justify-between mb-4">
               <div>
                 <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Active Tables</p>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white">{occupiedTables.length}/{tables.length}</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-white">{occupiedTables.length}/{data.tables.length}</p>
               </div>
               <div className="w-12 h-12 bg-green-100 dark:bg-green-900/30 rounded-lg flex items-center justify-center">
                 <LayoutGrid className="h-6 w-6 text-green-600 dark:text-green-400" />
@@ -126,190 +127,207 @@ export const DefaultDashboardView = ({ orders, tables, menuItems, businessProfil
               </div>
               <div className="text-center py-3 bg-white/50 dark:bg-slate-700/30 rounded-lg">
                 <p className="text-xs text-slate-500 dark:text-slate-400 mb-1">Cleaning</p>
-                <p className="text-lg font-bold text-slate-900 dark:text-white">0</p> {/* No cleaning status in tables table */}
+                <p className="text-lg font-bold text-slate-900 dark:text-white">0</p>
               </div>
             </div>
           </CardContent>
         </Card>
 
-        {/* Menu Items with Low Stock Alerts */}
-        <Card className="border-0 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 shadow-sm">
-          <CardContent className="p-6">
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Menu Items</p>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white">{menuItems.length}</p>
-              </div>
-              <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
-                <UtensilsCrossed className="h-6 w-6 text-purple-600 dark:text-purple-400" />
-              </div>
-            </div>
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">Available</span>
-                <span className="font-medium text-slate-900 dark:text-white">
-                  {menuItems.filter(item => item.is_available).length}
-                </span>
-              </div>
-              <div className="w-full bg-slate-200 dark:bg-slate-700 rounded-full h-1.5">
-                <div 
-                  className="bg-green-500 h-1.5 rounded-full" 
-                  style={{ width: `${(menuItems.filter(item => item.is_available).length / menuItems.length) * 100}%` }}
-                ></div>
-              </div>
-              <div className="flex justify-between text-xs mt-1">
-                <span className="text-slate-500 dark:text-slate-400">Low Stock</span>
-                <span className="font-medium text-amber-600 dark:text-amber-400">{menuItems.filter(item => !item.is_available).length}</span>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Today's Revenue with Hourly Breakdown */}
+        {/* Revenue Card */}
         <Card className="border-0 bg-gradient-to-br from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 shadow-sm">
           <CardContent className="p-6">
             <div className="flex items-center justify-between mb-4">
               <div>
-                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Today's Revenue</p>
-                <p className="text-3xl font-bold text-slate-900 dark:text-white">
-                  ${todayOrders.reduce((sum, order) => sum + order.total_amount, 0).toFixed(2)}
-                </p>
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Revenue</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-white">${data.revenue ? data.revenue.toFixed(2) : '0.00'}</p>
               </div>
               <div className="w-12 h-12 bg-amber-100 dark:bg-amber-900/30 rounded-lg flex items-center justify-center">
-                <svg className="h-6 w-6 text-amber-600 dark:text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2-3-.895-3-2-1.343-2-3-2z" />
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" />
-                </svg>
+                <Activity className="h-6 w-6 text-amber-600 dark:text-amber-400" />
               </div>
             </div>
-            <div className="space-y-2">
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">Peak Hour</span>
-                <span className="font-medium text-slate-900 dark:text-white">
-                  {hourlyRevenue.indexOf(Math.max(...hourlyRevenue))}:00
-                </span>
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              <span className="font-medium text-green-600 dark:text-green-400">+12.5%</span> from yesterday
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Staff On Duty */}
+        <Card className="border-0 bg-gradient-to-br from-purple-50 to-pink-50 dark:from-purple-900/20 dark:to-pink-900/20 shadow-sm">
+          <CardContent className="p-6">
+            <div className="flex items-center justify-between mb-4">
+              <div>
+                <p className="text-sm font-medium text-slate-600 dark:text-slate-400">Staff On Duty</p>
+                <p className="text-3xl font-bold text-slate-900 dark:text-white">{data.staffOnDuty || 0}</p>
               </div>
-              <div className="flex justify-between text-xs">
-                <span className="text-slate-500 dark:text-slate-400">Avg. Order Value</span>
-                <span className="font-medium text-slate-900 dark:text-white">
-                  ${todayOrders.length > 0 ? (todayOrders.reduce((sum, order) => sum + order.total_amount, 0) / todayOrders.length).toFixed(2) : '0.00'}
-                </span>
+              <div className="w-12 h-12 bg-purple-100 dark:bg-purple-900/30 rounded-lg flex items-center justify-center">
+                <Clock className="h-6 w-6 text-purple-600 dark:text-purple-400" />
               </div>
+            </div>
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              2 chefs, 3 servers
             </div>
           </CardContent>
         </Card>
       </div>
-
-      {/* Live Activity Feed */}
+      
+      {/* Main Content */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="border-0 shadow-sm lg:col-span-2">
-          <CardHeader className="border-b border-slate-200/50 dark:border-slate-700/50">
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white">Live Activity Feed</CardTitle>
-                <CardDescription className="text-slate-500 dark:text-slate-400">Real-time updates from your restaurant</CardDescription>
-              </div>
-              <Button variant="ghost" size="sm" className="text-slate-500 dark:text-slate-400">
+        {/* Left Column - Orders */}
+        <div className="lg:col-span-2 space-y-6">
+          <Card>
+            <CardHeader className="flex flex-row items-center justify-between">
+              <CardTitle>Active Orders</CardTitle>
+              <Button variant="outline" size="sm">
                 View All
               </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="p-6">
-            <div className="space-y-4">
-              {/* Real-time order activities */}
-              {todayOrders.length > 0 ? (
-                todayOrders.slice(0, 8).map((order, index) => (
-                  <div key={order.id} className="flex items-start justify-between p-4 bg-slate-50 dark:bg-slate-800/50 rounded-lg">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-gradient-to-br from-blue-100 to-purple-100 dark:from-blue-900/30 dark:to-purple-900/30 rounded-lg flex items-center justify-center">
-                        <span className="text-sm font-bold text-blue-600 dark:text-blue-400">#{index + 1}</span>
-                      </div>
-                      <div>
-                        <p className="font-medium text-slate-900 dark:text-white">New Order #{order.id.slice(0, 8).toUpperCase()}</p>
-                        <p className="text-sm text-slate-500 dark:text-slate-400">
-                          {new Date(order.created_at).toLocaleTimeString('en-US', { 
-                            hour: '2-digit', 
-                            minute: '2-digit',
-                            hour12: true 
-                          })} • ${order.total_amount.toFixed(2)}
-                        </p>
-                      </div>
-                    </div>
-                    <Badge 
-                      variant={order.status === 'completed' ? 'default' : order.status === 'pending' ? 'secondary' : 'outline'}
-                      className={order.status === 'completed' ? 'bg-green-100 text-green-800' : ''}
-                    >
-                      {order.status}
-                    </Badge>
-                  </div>
-                ))
-              ) : (
-                <div className="text-center py-8">
-                  <Activity className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                  <p className="text-lg font-medium text-foreground mb-2">No recent activity</p>
-                  <p className="text-sm text-muted-foreground">
-                    Order activities will appear here as they happen.
-                  </p>
-                </div>
-              )}
-            </div>
-          </CardContent>
-        </Card>
-        
-        {/* Quick Actions */}
-        <div className="space-y-6">
-          <Card className="border-0 shadow-sm">
-            <CardHeader>
-              <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white">Quick Actions</CardTitle>
-              <CardDescription className="text-slate-500 dark:text-slate-400">Common tasks at your fingertips</CardDescription>
             </CardHeader>
-            <CardContent className="p-6 space-y-3">
-              <Button className="w-full justify-start" variant="outline">
-                <ShoppingCart className="h-4 w-4 mr-2" />
-                Mark Order Ready
-              </Button>
-              <Button className="w-full justify-start" variant="outline">
-                <UtensilsCrossed className="h-4 w-4 mr-2" />
-                Update Availability
-              </Button>
-              <Button className="w-full justify-start" variant="outline">
-                <LayoutGrid className="h-4 w-4 mr-2" />
-                Assign Table
-              </Button>
-              <Button className="w-full justify-start" variant="outline">
-                <Clock className="h-4 w-4 mr-2" />
-                Send Kitchen Alert
-              </Button>
-              <Button className="w-full justify-start" variant="outline">
-                <svg className="h-4 w-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                </svg>
-                Generate Report
-              </Button>
+            <CardContent>
+              <ScrollArea className="h-[300px] pr-4">
+                <div className="space-y-4">
+                  {activeOrders.length > 0 ? (
+                    activeOrders.slice(0, 5).map((order) => (
+                      <div key={order.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center space-x-4">
+                          <div className="font-medium">Order #{order.id.slice(-4)}</div>
+                          <div>
+                            <div className="text-sm font-medium">
+                              {order.customer_name || `Table ${order.table_number || 'N/A'}`}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {Array.isArray(order.items) ? order.items.length : 0} items • ${(order.total_amount || 0).toFixed(2)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Badge 
+                            className={
+                              order.status === 'pending' ? 'bg-yellow-100 text-yellow-800' :
+                              order.status === 'preparing' ? 'bg-blue-100 text-blue-800' :
+                              order.status === 'ready' ? 'bg-green-100 text-green-800' :
+                              'bg-gray-100 text-gray-800'
+                            }
+                          >
+                            {order.status}
+                          </Badge>
+                          <div className="text-sm text-muted-foreground">
+                            {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No active orders
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
             </CardContent>
           </Card>
           
-          {/* Top Menu Items */}
-          <Card className="border-0 shadow-sm">
+          <Card>
             <CardHeader>
-              <CardTitle className="text-lg font-semibold text-slate-900 dark:text-white">Top Items Today</CardTitle>
-              <CardDescription className="text-slate-500 dark:text-slate-400">Bestselling menu items</CardDescription>
+              <CardTitle>Recent Orders</CardTitle>
             </CardHeader>
-            <CardContent className="p-6">
-              {topMenuItems.length > 0 ? (
-                <div className="space-y-3">
-                  {topMenuItems.map((item, index) => (
-                    <div key={index} className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <span className="text-sm font-medium text-slate-900 dark:text-white">{item.name}</span>
+            <CardContent>
+              <ScrollArea className="h-[300px] pr-4">
+                <div className="space-y-4">
+                  {todayOrders.length > 0 ? (
+                    todayOrders.slice(0, 5).map((order) => (
+                      <div key={order.id} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="flex items-center space-x-4">
+                          <div className="font-medium">Order #{order.id.slice(-4)}</div>
+                          <div>
+                            <div className="text-sm font-medium">
+                              {order.customer_name || `Table ${order.table_number || 'N/A'}`}
+                            </div>
+                            <div className="text-sm text-muted-foreground">
+                              {Array.isArray(order.items) ? order.items.length : 0} items • ${(order.total_amount || 0).toFixed(2)}
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex items-center space-x-2">
+                          <Badge 
+                            className={
+                              order.status === 'completed' ? 'bg-green-100 text-green-800' :
+                              order.status === 'cancelled' ? 'bg-red-100 text-red-800' :
+                              'bg-gray-100 text-gray-800'
+                            }
+                          >
+                            {order.status}
+                          </Badge>
+                          <div className="text-sm text-muted-foreground">
+                            {new Date(order.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                          </div>
+                        </div>
                       </div>
-                      <Badge variant="secondary">{item.count} sold</Badge>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No recent orders
                     </div>
-                  ))}
+                  )}
                 </div>
-              ) : (
-                <p className="text-sm text-slate-500 dark:text-slate-400 text-center py-4">No sales yet today</p>
-              )}
+              </ScrollArea>
+            </CardContent>
+          </Card>
+        </div>
+        
+        {/* Right Column - Tables and Menu */}
+        <div className="space-y-6">
+          <Card>
+            <CardHeader>
+              <CardTitle>Table Status</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[300px] pr-4">
+                <div className="grid grid-cols-2 gap-4">
+                  {data.tables.length > 0 ? (
+                    data.tables.slice(0, 8).map((table) => (
+                      <div key={table.id} className="flex flex-col items-center p-4 border rounded-lg">
+                        <div className="text-lg font-bold">Table {table.table_number}</div>
+                        <div className="text-sm text-muted-foreground">{table.seats} seats</div>
+                        <Badge 
+                          className={`mt-2 ${table.is_active ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'}`}
+                          variant="secondary"
+                        >
+                          {table.is_active ? 'Occupied' : 'Available'}
+                        </Badge>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="col-span-2 text-center py-8 text-muted-foreground">
+                      No tables configured
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
+            </CardContent>
+          </Card>
+          
+          <Card>
+            <CardHeader>
+              <CardTitle>Popular Menu Items</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <ScrollArea className="h-[300px] pr-4">
+                <div className="space-y-4">
+                  {topMenuItems.length > 0 ? (
+                    topMenuItems.slice(0, 5).map((item, index) => (
+                      <div key={index} className="flex items-center justify-between p-4 border rounded-lg">
+                        <div className="font-medium">{item.name}</div>
+                        <div className="text-sm text-muted-foreground">
+                          Ordered {item.count || 0} times
+                        </div>
+                      </div>
+                    ))
+                  ) : (
+                    <div className="text-center py-8 text-muted-foreground">
+                      No popular items yet
+                    </div>
+                  )}
+                </div>
+              </ScrollArea>
             </CardContent>
           </Card>
         </div>

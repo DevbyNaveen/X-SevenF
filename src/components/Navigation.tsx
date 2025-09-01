@@ -24,7 +24,7 @@ const Navigation = () => {
           src={companyLogo} 
           alt="X-SevenAI Logo" 
           className="h-8 w-auto opacity-80 hover:opacity-100 transition-all duration-300 cursor-pointer hover:scale-105 filter drop-shadow-lg"
-          onClick={() => window.location.href = '/'}
+          onClick={() => window.location.href = 'http://localhost:3001'}
         />
       </div>
 
@@ -95,7 +95,7 @@ const Navigation = () => {
                   variant="outline" 
                   className="w-full neural-outline-button"
                   onClick={() => {
-                    window.location.href = '/auth';
+                    window.location.href = 'http://localhost:3001/auth';
                     setIsOpen(false);
                   }}
                 >
@@ -104,7 +104,7 @@ const Navigation = () => {
                 <Button 
                   className="w-full neural-button"
                   onClick={() => {
-                    window.location.href = '/auth#signup';
+                    window.location.href = 'http://localhost:3001/auth#signup';
                     setIsOpen(false);
                   }}
                 >

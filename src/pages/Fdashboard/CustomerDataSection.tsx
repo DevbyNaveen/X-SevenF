@@ -9,7 +9,7 @@ import {
   Calendar,
   Clock
 } from 'lucide-react';
-import { Order } from '../../services/api';
+import { Order, OrderItem } from '../../services/api';
 
 interface CustomerDataSectionProps {
   orders: Order[];
@@ -64,7 +64,7 @@ export const CustomerDataSection = ({ orders }: CustomerDataSectionProps) => {
   const itemCounts: Record<string, number> = {};
   filteredOrders.forEach(order => {
     if (order.items) {
-      order.items.forEach((item: any) => {
+      order.items.forEach((item: OrderItem) => {
         itemCounts[item.name] = (itemCounts[item.name] || 0) + item.quantity;
       });
     }

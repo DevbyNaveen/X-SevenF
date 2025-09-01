@@ -8,6 +8,7 @@ import Auth from "./pages/Auth";
 import SubscriptionPlans from "./pages/SubscriptionPlans";
 import { DashboardMain } from "./pages/Fdashboard/DashboardMain";
 import NotFound from "./pages/NotFound";
+import TestAuth from "./pages/TestAuth";
 
 const queryClient = new QueryClient();
 
@@ -22,6 +23,7 @@ const App = () => (
           <Route path="/auth" element={<Auth />} />
           <Route path="/subscription-plans" element={<SubscriptionPlans />} />
           <Route path="/dashboard/*" element={<DashboardMain />} />
+          <Route path="/test-auth" element={<TestAuth />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>

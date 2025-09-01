@@ -11,51 +11,15 @@ import FinalCTA from "@/components/FinalCTA";
 
 const Index = () => {
   useEffect(() => {
-    // Add smooth scrolling behavior
-    document.documentElement.style.scrollBehavior = 'smooth';
-    
-    return () => {
-      document.documentElement.style.scrollBehavior = 'auto';
-    };
+    // Redirect to the landing page
+    window.location.href = 'http://localhost:3001';
   }, []);
 
   return (
-    <main className="min-h-screen bg-background">
-      {/* SEO structured data */}
-      <script
-        type="application/ld+json"
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify({
-            "@context": "https://schema.org",
-            "@type": "SoftwareApplication",
-            "name": "X-SevenAI",
-            "description": "AI-powered business automation platform for enterprise workflows",
-            "applicationCategory": "BusinessApplication",
-            "operatingSystem": "Web-based",
-            "offers": {
-              "@type": "Offer",
-              "price": "0",
-              "priceCurrency": "USD",
-              "description": "Free trial available"
-            },
-            "provider": {
-              "@type": "Organization",
-              "name": "X-SevenAI",
-              "description": "Enterprise AI automation platform"
-            }
-          })
-        }}
-      />
-      
-      <Navigation />
-      <HeroSection />
-      <EnterpriseBar />
-      <ValuePropositions />
-      <StoryConnector />
-      <ArchitectureFlow />
-      <PricingSection />
-      <VoiceChatDemo />
-      <FinalCTA />
+    <main className="min-h-screen bg-background flex items-center justify-center">
+      <div className="text-center">
+        <p className="text-lg text-muted-foreground">Redirecting to the main page...</p>
+      </div>
     </main>
   );
 };

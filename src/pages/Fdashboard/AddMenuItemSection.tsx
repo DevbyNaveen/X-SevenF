@@ -14,13 +14,13 @@ import {
   Plus,
   X
 } from 'lucide-react';
-import { MenuItem, MenuCategory } from '../../services/api';
+import { MenuItem, MenuCategory, BusinessProfile } from '../../services/api';
 
 interface AddMenuItemSectionProps {
   categories: MenuCategory[];
   menuItems: MenuItem[];
   setMenuItems: React.Dispatch<React.SetStateAction<MenuItem[]>>;
-  businessProfile?: any;
+  businessProfile?: BusinessProfile | null;
 }
 
 export const AddMenuItemSection = ({ categories, menuItems, setMenuItems, businessProfile }: AddMenuItemSectionProps) => {
